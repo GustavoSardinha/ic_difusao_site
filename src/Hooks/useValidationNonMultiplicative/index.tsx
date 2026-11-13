@@ -68,7 +68,7 @@ export function useValidation() {
     if (nums.length !== expectedLength || nums.some(isNaN))
       throw new Error(`O valor de *${fieldName}* está em formato inválido ou com quantidade incorreta de valores (esperado: ${pluralize(expectedLength, "valor numérico", "valores numéricos")}).`);
     if (nums.some((n) => n < 0)) throw new Error(`O valor de *${fieldName}* não pode ser negativo.`);
-    if (nums.some((n) => n > 99999)) throw new Error(`O valor de *${fieldName}* é muito grande.`);
+    if (nums.some((n) => n > 999999999999999999999999)) throw new Error(`O valor de *${fieldName}* é muito grande.`);
     if (nums.some((n) => n !== 0 && n < 0.0001))
       throw new Error(`O valor de *${fieldName}* é muito pequeno (mínimo permitido: 0.0001, exceto zero).`);
     return nums;

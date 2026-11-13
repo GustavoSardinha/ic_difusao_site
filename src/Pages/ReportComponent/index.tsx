@@ -460,10 +460,10 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
         {isResultStateMultiplicative(result) && (
           <div className="convergence-box">
             <p className="convergence-text">
-              Fator de multiplicação efetivo convergiu em <span className="convergence-value">{keffValues.length}</span> iteração(ões).
+              Fator de multiplicação efetivo atingiu o critério de parada em <span className="convergence-value">{keffValues.length}</span> iteração(ões).
             </p>
             <p className="convergence-text">
-              Fluxo escalar de partículas convergiu em <span className="convergence-value">{fluxIterations}</span> iteração(ões).
+              Fluxo escalar de partículas atingiu o critério de parada em <span className="convergence-value">{fluxIterations}</span> iteração(ões).
             </p>
           </div>
         )}

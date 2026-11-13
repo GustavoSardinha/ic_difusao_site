@@ -154,6 +154,11 @@ function BoundaryModal(props: BoundaryModalProps) {
                     />
                   </div>
                 )}
+                <CheckBoxInput
+                  text = {"Refletor infinito"}
+                  value = {props.inf_bL}
+                  onChange = {props.setInf_bL}
+                />
                 {(!props.inf_bL) && (
                   <div>
                     <FormInputNoMask
@@ -165,11 +170,6 @@ function BoundaryModal(props: BoundaryModalProps) {
                   />
                 </div>
                 )}
-                <CheckBoxInput
-                  text = {"Refletor infinito"}
-                  value = {props.inf_bL}
-                  onChange = {props.setInf_bL}
-                />
                   <FormInputNoMask
                       disabled={false}
                       label="Informe o coeficiente de difusão do refletor"
@@ -224,6 +224,11 @@ function BoundaryModal(props: BoundaryModalProps) {
                         />
                       </div>
                     )}
+                  <CheckBoxInput
+                    text = {"Refletor infinito"}
+                    value = {props.inf_bR}
+                    onChange = {props.setInf_bR}
+                  />
                   {(!props.inf_bR) && (
                     <div>
                       <FormInputNoMask
@@ -235,11 +240,6 @@ function BoundaryModal(props: BoundaryModalProps) {
                     />
                   </div>
                   )}
-                  <CheckBoxInput
-                    text = {"Refletor infinito"}
-                    value = {props.inf_bR}
-                    onChange = {props.setInf_bR}
-                  />
                   <FormInputNoMask
                       disabled={false}
                       label="Informe o coeficiente de difusão do refletor"
@@ -249,7 +249,7 @@ function BoundaryModal(props: BoundaryModalProps) {
                   />
                   <FormInputNoMask
                       disabled={false}
-                      label="Informe a seção de choque macroscópica do refletor"
+                      label="Informe a seção de choque macroscópica de absorção do refletor"
                       placeholder={`Digite as seções de choque macroscópicas`}
                       onChange={(value) => props.setCoefCrossSectionRefR(value)}
                       value={String(props.coefCrossSectionRefR)}
@@ -265,7 +265,7 @@ function BoundaryModal(props: BoundaryModalProps) {
                       />
                       <FormInputNoMask
                           disabled={false}
-                          label="Informe a seção de choque macroscópica do baffle"
+                          label="Informe a seção de choque macroscópica de absorção do baffle"
                           placeholder={`Digite as seções de choque macroscópicas`}
                           onChange={(value) => props.setCoefCrossSectionBaffR(value)}
                           value={String(props.coefCrossSectionBaffR)}
@@ -276,13 +276,14 @@ function BoundaryModal(props: BoundaryModalProps) {
               )}
             </div>
           </div>
+                    <button className="Continue-button" onClick={() => copyData(props)}>Copiar dados da esquerda para a direita</button>
           {(!props.stoppingCriterion) && (
             <div  className="Div-row">
                 <div>
                   <FormInputNoMask
                       disabled={false}
-                      label="Informe o critério de parada para keff"
-                      placeholder={`Digite o critério de parada para keff`}
+                      label="Informe a tolerância para keff"
+                      placeholder={`Digite a tolerância para keff`}
                       onChange={(value) => props.setKeffTolerance(value)}
                       value={String(props.keffTolerance)}
                   />
@@ -290,15 +291,15 @@ function BoundaryModal(props: BoundaryModalProps) {
                 <div>
                   <FormInputNoMask
                       disabled={false}
-                      label="Informe o critério de parada para fluxo"
-                      placeholder={`Digite o critério de parada para o fluxo`}
+                      label="Informe a tolerância para fluxo"
+                      placeholder={`Digite a tolerância para o fluxo`}
                       onChange={(value) => props.setFluxTolerance(value)}
                       value={String(props.fluxTolerance)}
                   />
                 </div>
             </div>
           )}
-          <button className="Continue-button" onClick={() => copyData(props)}>Copiar dados da esquerda para a direita</button>
+
           {(props.stoppingCriterion) && (
             <div>
               <p className="Subtitle">Número fixo de iterações</p>
