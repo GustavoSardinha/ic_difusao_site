@@ -180,7 +180,7 @@ function BoundaryModal(props: BoundaryModalProps) {
                   <FormInputNoMask
                       disabled={false}
                       label="Informe a seção de choque macroscópica do refletor"
-                      placeholder={`Digite as seções de choque macroscópicas`}
+                      placeholder={`Digite as seções de choque macroscópicas de absorção`}
                       onChange={(value) => props.setCoefCrossSectionRefL(value)}
                       value={String(props.coefCrossSectionRefL)}
                   />
@@ -196,7 +196,7 @@ function BoundaryModal(props: BoundaryModalProps) {
                     <FormInputNoMask
                         disabled={false}
                         label="Informe a seção de choque macroscópica do baffle"
-                        placeholder={`Digite as seções de choque macroscópicas`}
+                        placeholder={`Digite as seções de choque macroscópicas de absorção`}
                         onChange={(value) => props.setCoefCrossSectionBaffL(value)}
                         value={String(props.coefCrossSectionBaffL)}
                     />

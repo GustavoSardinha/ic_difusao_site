@@ -504,7 +504,7 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
             {sources.map((value, index) => (
               <div key={index} className="source-item">
                 <span>Q{index + 1} =  </span>
-                <strong>{value}</strong>
+                <strong>{value ? value.toExponential(5) : 'zero'}</strong>
               </div>
             ))}
           </div>
