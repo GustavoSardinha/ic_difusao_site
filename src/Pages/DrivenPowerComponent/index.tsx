@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import HomeWrapperProps from '../../Interfaces/HomeWrapperProps';
 import ResultState from '../../Interfaces/ResultState';
 import PlotComponent from '../../Components/AnaliticalGraphics/PlotComponent';
@@ -11,6 +12,7 @@ import { ResultStateMultiplicative } from '../../Interfaces/ResultStateMultiplic
 import { numericalIntegral } from '../../Services/numericalMath';
 
 function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
+  const navigate = useNavigate();
   const [result] = useState<ResultState | null>(initialState?.result || null);
   const [solutions] = useState<number[]>(
     initialState?.solutions || []
@@ -237,6 +239,65 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
       setSources([...sources]);
     }
     console.log('Fatores de ajuste das fontes de nêutrons:', sources);
+  }
+
+  function openSourceReport() {
+    const regionCount = result?.regionCount ?? 0;
+    const sourceNeutrons = sources
+      .slice(0, regionCount)
+      .map((source) => Number.isNaN(source) ? 0 : source);
+    while (sourceNeutrons.length < regionCount) sourceNeutrons.push(0);
+    const multiplicativeResult = result as ResultStateMultiplicative;
+    const neutronYield = multiplicativeResult.noNi
+      ? multiplicativeResult.neutronsPerFission
+      : 1;
+    const crossSectionsCapture = Array.from({ length: regionCount }, (_, index) => {
+      const materialIndex = (result?.mapping[index] ?? 1) - 1;
+      return (multiplicativeResult.crossSectionsMacroscopicAbs[materialIndex] ?? 0) -
+        neutronYield *
+          (multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0);
+    });
+    const calculationResult: ResultStateNonMultiplicative = {
+      regionCount,
+      materialZoneCount: result?.materialZoneCount ?? 0,
+      mapping: result?.mapping ?? [],
+      cellsPerRegion: result?.cellsPerRegion ?? [],
+      diffusionCoefficients: result?.diffusionCoefficients ?? [],
+      thickness: result?.thickness ?? [],
+      length: result?.length ?? 0,
+      stepGraphic: result?.stepGraphic ?? 0,
+      stepTable: result?.stepTable ?? 0,
+      hasGraphic: result?.hasGraphic ?? false,
+      advancedOptions: result?.advancedOptions ?? false,
+      noGamma: result?.noGamma ?? false,
+      filterPoint: result?.filterPoint ?? 0,
+      boundaryRight: result?.boundaryRight ?? '',
+      boundaryLeft: result?.boundaryLeft ?? '',
+      sourceNeutrons,
+      crossSectionsMacroscopic: crossSectionsCapture,
+      incidenceRight: 0,
+      incidenceLeft: 0,
+    };
+    const { solutions, positions } = getNonMultiplicativeFluxProfile(calculationResult);
+    const fissionEnergyMW = multiplicativeResult.energy * 1.602176634e-13 / 1000000;
+    const powersByRegion: number[] = [];
+    let start = 0;
+    for (let index = 0; index < regionCount; index++) {
+      const cellCount = result?.cellsPerRegion[index] ?? 0;
+      const end = start + cellCount;
+      const cellSize = cellCount > 0
+        ? (result?.thickness[index] ?? 0) / cellCount
+        : 0;
+      const fluxIntegral = numericalIntegral(solutions, cellSize, start, end);
+      const materialIndex = (result?.mapping[index] ?? 1) - 1;
+      const fissionCrossSection = multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0;
+      powersByRegion.push(fluxIntegral * fissionCrossSection * fissionEnergyMW);
+      start = end;
+    }
+
+    navigate('/relatorio', {
+      state: { result: calculationResult, solutions, positions, powers: powersByRegion },
+    });
   }
   const totalTargetPower = targetPower.reduce(
     (acc, value) => acc + (Number(value) || 0),
@@ -508,6 +569,9 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
               </div>
             ))}
           </div>
+          <button className="Continue-button modern-btn" onClick={openSourceReport}>
+            Relatório
+          </button>
         </div>
       )}
       <PlotComponent

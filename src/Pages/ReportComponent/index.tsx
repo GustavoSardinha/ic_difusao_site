@@ -333,7 +333,7 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
         <button className='Continue-button modern-btn' onClick={Back}>Voltar</button>
         <button className='Continue-button modern-btn' onClick={BackwithData}>Voltar com dados anteriores</button>
         <button className='Continue-button modern-btn primary-btn' onClick={exportPDF}>Baixar PDF</button>
-        {(!result?.noGamma) && <button className='Continue-button modern-btn' onClick={Reconstrucition}>Reconstrução analítica</button>}
+        {isResultStateMultiplicative(result) && (!result?.noGamma) && <button className='Continue-button modern-btn' onClick={Reconstrucition}>Reconstrução analítica</button>}
         {isResultStateMultiplicative(result) && (!result?.keff || result?.keff < 1) && (
           <button className='Continue-button modern-btn' onClick={DrivenPower}>Estabilização de Potência</button>
         )}
@@ -449,7 +449,7 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
 
         <h2 className="section-title">Resultados da Simulação</h2>
 
-        {isResultStateMultiplicative(result) && (
+        {powers.length > 0 && (
           <div className="info-card avoid-page-break" style={{ marginBottom: '20px', textAlign: 'center', backgroundColor: '#eaf4ff' }}>
             <h3 style={{ margin: 0, color: '#004085', fontSize: '18px' }}>
               Potência Total Calculada: <strong>{powerTotal().toFixed(2)} MW</strong>
@@ -476,7 +476,7 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
           <div dangerouslySetInnerHTML={{ __html: createKeffTable() }} />
         )}
 
-        {isResultStateMultiplicative(result) && (
+        {powers.length > 0 && (
           <div dangerouslySetInnerHTML={{ __html: createPotTable() }} />
         )}
 
