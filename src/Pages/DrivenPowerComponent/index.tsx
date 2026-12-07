@@ -9,16 +9,21 @@ import { getNonMultiplicativeFluxProfile } from '../../Services/nonMultiplicativ
 import { ResultStateNonMultiplicative } from '../../Interfaces/ResultStateNonMultiplicative';
 import { m } from 'framer-motion';
 import { ResultStateMultiplicative } from '../../Interfaces/ResultStateMultiplicative';
-import { numericalIntegral } from '../../Services/numericalMath';
+import { integralDiffusionSimpson, numericalIntegral } from '../../Services/numericalMath';
+import FormInput from '../../Components/FormInput';
 
 function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
   const navigate = useNavigate();
+  const [stepGraphic, setStepGraphic] = useState<string>('1');
+  const [stepTable, setStepTable] = useState<string>('1');
   const [result] = useState<ResultState | null>(initialState?.result || null);
   const [solutions] = useState<number[]>(
     initialState?.solutions || []
   );
   const [powers, setVectorPot] = useState<number[]>(initialState?.powers || []);
   const [sources, setSources] = useState<number[]>([]);
+  const [potencials_, setPotencials_] = useState<number[]>([]);
+
   const isMultiplicative = powers.map((value) => value !== 0);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,6 +65,101 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
     power,
     percentual: totalPower > 0 ? (power / totalPower) * 100 : 0,
   }));
+
+  function createNonMultiplicativeResult(sourceNeutrons: number[]): ResultStateNonMultiplicative {
+    const multiplicativeResult = result as ResultStateMultiplicative;
+    const neutronYield = multiplicativeResult.noNi
+      ? multiplicativeResult.neutronsPerFission
+      : 1;
+    const crossSectionsCapture = Array.from({ length: result?.regionCount ?? 0 }, (_, index) => {
+      const materialIndex = (result?.mapping[index] ?? 1) - 1;
+      return (multiplicativeResult.crossSectionsMacroscopicAbs[materialIndex] ?? 0) -
+        neutronYield * (multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0);
+    });
+
+    return {
+      regionCount: result?.regionCount ?? 0,
+      materialZoneCount: result?.materialZoneCount ?? 0,
+      mapping: result?.mapping ?? [],
+      cellsPerRegion: result?.cellsPerRegion ?? [],
+      diffusionCoefficients: result?.diffusionCoefficients ?? [],
+      thickness: result?.thickness ?? [],
+      length: result?.length ?? 0,
+      stepGraphic: Number(stepGraphic),
+      stepTable: Number(stepTable),
+      hasGraphic: result?.hasGraphic ?? false,
+      advancedOptions: result?.advancedOptions ?? false,
+      noGamma: result?.noGamma ?? false,
+      filterPoint: result?.filterPoint ?? 0,
+      boundaryRight: result?.boundaryRight ?? '',
+      boundaryLeft: result?.boundaryLeft ?? '',
+      sourceNeutrons,
+      crossSectionsMacroscopic: crossSectionsCapture,
+      incidenceRight: 0,
+      incidenceLeft: 0,
+    };
+  }
+
+  function calculateRegionalPowers(flux: number[]): number[] {
+    const multiplicativeResult = result as ResultStateMultiplicative;
+    const fissionEnergyMW = multiplicativeResult.energy * 1.602176634e-13 / 1000000;
+    let start = 0;
+
+    return Array.from({ length: result?.regionCount ?? 0 }, (_, index) => {
+      const cellCount = result?.cellsPerRegion[index] ?? 0;
+      const end = start + cellCount;
+      const cellSize = cellCount > 0
+        ? (result?.thickness[index] ?? 0) / cellCount
+        : 0;
+      const fluxIntegral = multiplicativeResult.noGamma
+        ? integralDiffusionSimpson(flux, cellSize, start, end)
+        : numericalIntegral(flux, cellSize, start, end);
+      const materialIndex = (result?.mapping[index] ?? 1) - 1;
+      const fissionCrossSection = multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0;
+      start = end;
+      return fluxIntegral * fissionCrossSection * fissionEnergyMW;
+    });
+  }
+
+  function solveLinearSystem(matrix: number[][], values: number[]): number[] {
+    const size = values.length;
+    const matrixScale = Math.max(0, ...matrix.flat().map((value) => Math.abs(value)));
+    const augmented = matrix.map((row, index) => [...row, values[index]]);
+
+    if (size > 0 && matrixScale === 0) {
+      throw new Error('Não foi possível determinar as fontes para a distribuição de potência informada.');
+    }
+
+    for (let column = 0; column < size; column++) {
+      let pivotRow = column;
+      for (let row = column + 1; row < size; row++) {
+        if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivotRow][column])) {
+          pivotRow = row;
+        }
+      }
+      if (
+        !Number.isFinite(augmented[pivotRow][column]) ||
+        Math.abs(augmented[pivotRow][column]) < matrixScale * 1e-12
+      ) {
+        throw new Error('Não foi possível determinar as fontes para a distribuição de potência informada.');
+      }
+      [augmented[column], augmented[pivotRow]] = [augmented[pivotRow], augmented[column]];
+
+      const pivot = augmented[column][column];
+      for (let entry = column; entry <= size; entry++) {
+        augmented[column][entry] /= pivot;
+      }
+      for (let row = 0; row < size; row++) {
+        if (row === column) continue;
+        const factor = augmented[row][column];
+        for (let entry = column; entry <= size; entry++) {
+          augmented[row][entry] -= factor * augmented[column][entry];
+        }
+      }
+    }
+
+    return augmented.map((row) => row[size]);
+  }
 
   function getDX(): number[] {
     const dx: number[] = [];
@@ -155,90 +255,49 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
       onError(null as unknown as Error);
 
       console.log('Valores validados:', validatedValues);
-      setVectorPot(validatedValues.map((value) => (totalPower * value) / 100));
+      const targetPowers = validatedValues.map((value) => (totalPower * value) / 100);
+      setVectorPot(targetPowers);
+      solveProblem(targetPowers);
     } catch (error) {
       const currentError = error as Error;
 
       setErr(currentError);
       onError(currentError);
     }
-    solveProblem();
   }
-  function solveProblem() {
-    let regionCount = result?.regionCount ?? 0;
-    for(let i = 0; i < regionCount; i++){
-      let sourceNeutrons = [];
-      let regionIndex = result?.mapping[i] ?? 1;
-      regionIndex--;
-      console.log(`Região ${i + 1} mapeada para índice ${regionIndex}`);
-      const E_fission_J = Number((result as ResultStateMultiplicative)?.energy) * 1.602176634e-13;
-      let Q = (result as ResultStateMultiplicative)?.crossSectionsMacroscopicFis[regionIndex]*E_fission_J / 1000000;
-      console.log(Q);
-      let crossSectionsCapture = [];
-      for(let j = 0; j < regionCount; j++){
-        let regionIndexCap = result?.mapping[j] ?? 1;
-        regionIndexCap--;
-        let crossCaptureSection = 0;
-        if(result && (result as ResultStateMultiplicative)?.noNi){
-          crossCaptureSection = (result as ResultStateMultiplicative)?.crossSectionsMacroscopicAbs[regionIndexCap] - (result as ResultStateMultiplicative)?.crossSectionsMacroscopicFis[regionIndexCap];
-        } else {
-          crossCaptureSection = (result as ResultStateMultiplicative)?.crossSectionsMacroscopicAbs[regionIndexCap] - (result as ResultStateMultiplicative)?.crossSectionsMacroscopicFis[regionIndexCap];
-        }
-        console.log(`Seção de captura para a Região ${j + 1}:`, crossCaptureSection);
-        console.log(`Seção de fissão para a Região ${j + 1}:`, (result as ResultStateMultiplicative)?.crossSectionsMacroscopicFis[regionIndexCap]);
-        console.log(`Seção de absorção para a Região ${j + 1}:`, (result as ResultStateMultiplicative)?.crossSectionsMacroscopicAbs[regionIndexCap]);
-        console.log(regionIndexCap);
-        crossSectionsCapture.push(crossCaptureSection);
-        if(i != j)
-          sourceNeutrons.push(0);
-        else
-          sourceNeutrons.push(Q);
-      }
-      console.log((result as ResultStateMultiplicative));
-      console.log(`Fonte de nêutrons para a Região ${i + 1}:`, sourceNeutrons);
-      console.log(`Seção de captura para a Região ${i + 1}:`, crossSectionsCapture);
-      let calculationResult: ResultStateNonMultiplicative = {
-        regionCount: regionCount,
-        materialZoneCount: result?.materialZoneCount ?? 0,
-        mapping: result?.mapping ?? [],
-        cellsPerRegion: result?.cellsPerRegion ?? [],
-        diffusionCoefficients: result?.diffusionCoefficients ?? [],
-        thickness: result?.thickness ?? [],
-        length: result?.length ?? 0,
-        stepGraphic: 0,
-        stepTable: 0,
-        hasGraphic: false,
-        advancedOptions: false,
-        noGamma: false,
-        filterPoint: 0,
-        boundaryRight: result?.boundaryRight ?? '',
-        boundaryLeft: result?.boundaryLeft ?? '',
-        sourceNeutrons: sourceNeutrons,
-        crossSectionsMacroscopic: crossSectionsCapture,
-        incidenceRight: 0,
-        incidenceLeft: 0
-      };
-      const { solutions, positions } = getNonMultiplicativeFluxProfile(calculationResult); 
-      console.log(`Soluções para a Região ${i + 1}:`, solutions);
-      let start = 0;
-      let end = 0;
-      let index = 1;
-      let estimatedPower = 0;
-      for (let regions = 0; regions < regionCount; regions++) {
-        let regionIndex = result?.mapping[regions] ?? 1;      
-        const idx = regionIndex - 1;
-        const h = (result?.thickness[regions] ?? 0) / (result?.cellsPerRegion[regions] ?? 1);
-        end = index + (result?.cellsPerRegion[regions] ?? 1);
-        let p = numericalIntegral(solutions, h, start, end - 1);
-        estimatedPower += p;
-        index += result?.cellsPerRegion[regions] ?? 1;
-        start = end - 1;
-      }
-      console.log(`Potência estimada para a Região ${i + 1}:`, estimatedPower);
-      sources.push(powers[i] / estimatedPower);
-      setSources([...sources]);
-    }
-    console.log('Fatores de ajuste das fontes de nêutrons:', sources);
+  function solveProblem(targetPowers: number[]) {
+    const regionCount = result?.regionCount ?? 0;
+    const activeRegions = targetPowers
+      .map((power, index) => ({ power, index }))
+      .filter(({ power }) => power > 0)
+      .map(({ index }) => index);
+    const responseMatrix = activeRegions.map(() => [] as number[]);
+
+    activeRegions.forEach((sourceRegion) => {
+      const unitSource = Array.from({ length: regionCount }, (_, index) =>
+        index === sourceRegion ? 1 : 0
+      );
+      const { solutions } = getNonMultiplicativeFluxProfile(
+        createNonMultiplicativeResult(unitSource)
+      );
+      const regionalPowers = calculateRegionalPowers(solutions);
+      setPotencials_(regionalPowers);
+      console.log(regionalPowers);
+      console.log(potencials_);
+      activeRegions.forEach((targetRegion, row) => {
+        responseMatrix[row].push(regionalPowers[targetRegion]);
+      });
+    });
+    console.log('Matriz de Resposta:', responseMatrix);
+    const sourceValues = solveLinearSystem(
+      responseMatrix,
+      activeRegions.map((index) => targetPowers[index])
+    );
+    const calculatedSources = Array.from({ length: regionCount }, () => 0);
+    activeRegions.forEach((region, index) => {
+      calculatedSources[region] = Number.isNaN(sourceValues[index]) ? 0 : sourceValues[index];
+    });
+    setSources(calculatedSources);
   }
 
   function openSourceReport() {
@@ -247,53 +306,9 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
       .slice(0, regionCount)
       .map((source) => Number.isNaN(source) ? 0 : source);
     while (sourceNeutrons.length < regionCount) sourceNeutrons.push(0);
-    const multiplicativeResult = result as ResultStateMultiplicative;
-    const neutronYield = multiplicativeResult.noNi
-      ? multiplicativeResult.neutronsPerFission
-      : 1;
-    const crossSectionsCapture = Array.from({ length: regionCount }, (_, index) => {
-      const materialIndex = (result?.mapping[index] ?? 1) - 1;
-      return (multiplicativeResult.crossSectionsMacroscopicAbs[materialIndex] ?? 0) -
-        neutronYield *
-          (multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0);
-    });
-    const calculationResult: ResultStateNonMultiplicative = {
-      regionCount,
-      materialZoneCount: result?.materialZoneCount ?? 0,
-      mapping: result?.mapping ?? [],
-      cellsPerRegion: result?.cellsPerRegion ?? [],
-      diffusionCoefficients: result?.diffusionCoefficients ?? [],
-      thickness: result?.thickness ?? [],
-      length: result?.length ?? 0,
-      stepGraphic: result?.stepGraphic ?? 0,
-      stepTable: result?.stepTable ?? 0,
-      hasGraphic: result?.hasGraphic ?? false,
-      advancedOptions: result?.advancedOptions ?? false,
-      noGamma: result?.noGamma ?? false,
-      filterPoint: result?.filterPoint ?? 0,
-      boundaryRight: result?.boundaryRight ?? '',
-      boundaryLeft: result?.boundaryLeft ?? '',
-      sourceNeutrons,
-      crossSectionsMacroscopic: crossSectionsCapture,
-      incidenceRight: 0,
-      incidenceLeft: 0,
-    };
+    const calculationResult = createNonMultiplicativeResult(sourceNeutrons);
     const { solutions, positions } = getNonMultiplicativeFluxProfile(calculationResult);
-    const fissionEnergyMW = multiplicativeResult.energy * 1.602176634e-13 / 1000000;
-    const powersByRegion: number[] = [];
-    let start = 0;
-    for (let index = 0; index < regionCount; index++) {
-      const cellCount = result?.cellsPerRegion[index] ?? 0;
-      const end = start + cellCount;
-      const cellSize = cellCount > 0
-        ? (result?.thickness[index] ?? 0) / cellCount
-        : 0;
-      const fluxIntegral = numericalIntegral(solutions, cellSize, start, end);
-      const materialIndex = (result?.mapping[index] ?? 1) - 1;
-      const fissionCrossSection = multiplicativeResult.crossSectionsMacroscopicFis[materialIndex] ?? 0;
-      powersByRegion.push(fluxIntegral * fissionCrossSection * fissionEnergyMW);
-      start = end;
-    }
+    const powersByRegion = calculateRegionalPowers(solutions);
 
     navigate('/relatorio', {
       state: { result: calculationResult, solutions, positions, powers: powersByRegion },
@@ -521,6 +536,7 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
                     width: '100px',
                     padding: '6px',
                     textAlign: 'center',
+                    borderRadius: '4px',
                     border:
                       err && value.trim() === ''
                         ? '1px solid #dc3545'
@@ -572,6 +588,19 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
           <button className="Continue-button modern-btn" onClick={openSourceReport}>
             Relatório
           </button>
+          <FormInput
+              label="Passo da malha de discretização no gráfico:"
+              placeholder="Informe o passo do gráfico"
+              onChange={(value: string) => setStepGraphic(value)}
+              value={stepGraphic}
+            />
+          <FormInput
+            label="Passo da malha de discretização na tabela:"
+            placeholder="Informe o passo da tabela"
+            onChange={(value: string) => setStepTable(value)}
+            value={stepTable}
+          />
+          <br></br>
         </div>
       )}
       <PlotComponent

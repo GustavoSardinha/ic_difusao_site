@@ -396,11 +396,11 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
         {isResultStateNonMultiplicative(result) && (
           <div className="avoid-page-break">
             <div className="flex-grid">
-              {generateSection('Fonte de Nêutrons', result.sourceNeutrons.join(' '))}
-              {generateSection('Coef. de Difusão', result.diffusionCoefficients.join(' '))}
+              {generateSection('Fonte de Nêutrons', result.sourceNeutrons.map(value => value.toExponential(5)).join(' '))}
+              {generateSection('Coeficientes de Difusão', result.diffusionCoefficients.map(value => value.toExponential(5)).join(' '))}
             </div>
             <div className="flex-grid">
-              {generateSection('Choques Macroscópicos', result.crossSectionsMacroscopic.join(' '))}
+              {generateSection('Choques Macroscópicos', result.crossSectionsMacroscopic.map(value => value.toExponential(5)).join(' '))}
             </div>
           </div>
         )}
@@ -408,11 +408,11 @@ function ReportComponent({ initialState }: HomeWrapperProps) {
         {isResultStateMultiplicative(result) && (
           <div className="avoid-page-break">
             <div className="flex-grid">
-              {generateSection('Seções de Choques de Absorção', result.crossSectionsMacroscopicAbs.join(' '))}
-              {generateSection('Coeficientes de Difusão', result.diffusionCoefficients.join(' '))}
+              {generateSection('Seções de Choques de Absorção', result.crossSectionsMacroscopicAbs.map(value => value.toExponential(5)).join(' '))}
+              {generateSection('Coeficientes de Difusão', result.diffusionCoefficients.map(value => value.toExponential(5)).join(' '))}
             </div>
             <div className="flex-grid">
-              {generateSection('Seções de Choques de Fissão', result.crossSectionsMacroscopicFis.join(' '))}
+              {generateSection('Seções de Choques de Fissão', result.crossSectionsMacroscopicFis.map(value => value.toExponential(5)).join(' '))}
             </div>
           </div>
         )}
