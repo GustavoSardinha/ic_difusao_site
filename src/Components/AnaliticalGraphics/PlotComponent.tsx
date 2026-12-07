@@ -10,6 +10,9 @@ interface PlotCompProps {
   range: [number, number];
   x_data?: number[];
   markers?: boolean;
+  title?: string;
+  xTitle?: string;
+  yTitle?: string;
 }
 
 const PlotComponent: React.FC<PlotCompProps> = ({
@@ -18,6 +21,9 @@ const PlotComponent: React.FC<PlotCompProps> = ({
   range,
   x_data,
   markers = false,
+  title = 'Zoom e Pan com Plotly',
+  xTitle = 'x',
+  yTitle = 'f(x)',
 }) => {
   const [a, b] = range;
 
@@ -68,7 +74,7 @@ const PlotComponent: React.FC<PlotCompProps> = ({
       ]}
       layout={{
         autosize: true,
-        title: 'Zoom e Pan com Plotly',
+        title,
         showlegend: true,
         legend: {
           x: 0.05,
@@ -77,9 +83,9 @@ const PlotComponent: React.FC<PlotCompProps> = ({
           bordercolor: 'black',
           borderwidth: 1,
         },
-        xaxis: { title: 'x' },
+        xaxis: { title: xTitle },
         yaxis: {
-          title: 'f(x)',
+          title: yTitle,
           range: isConstant
             ? [minY - yPadding, maxY + yPadding]
             : undefined,

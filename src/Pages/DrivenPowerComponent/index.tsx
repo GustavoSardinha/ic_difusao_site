@@ -186,25 +186,38 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
     return dx;
   }
 
-  function getSolutions(x: number): number {
-    const dx = getDX();
-    const i = dx.findIndex((value) => value === x);
-
-    return i >= 0 ? solutions[i] : NaN;
-  }
-
   function getRegions(): number[] {
     const regions: number[] = [];
     let x = 0;
 
     for (let i = 0; i < (result?.regionCount ?? 0); i++) {
       const cellSize = result?.thickness[i] || 2;
-
-      regions.push((2 * x + cellSize) / 2);
+      regions.push(x + cellSize / 2);
       x += cellSize;
     }
 
     return regions;
+  }
+
+  function getSolutions(x: number): number {
+    const dx = getDX();
+    if (x < 0 || x > (result?.length ?? 0) || dx.length < 2) return NaN;
+    let regionStart = 0;
+    for (let region = 0; region < (result?.regionCount ?? 0); region++) {
+      const regionEnd = regionStart + (result?.thickness[region] ?? 0);
+      if (x <= regionEnd || region === (result?.regionCount ?? 0) - 1) {
+        const cellCount = result?.cellsPerRegion[region] ?? 0;
+        if (cellCount <= 0) return NaN;
+        const cellWidth = (regionEnd - regionStart) / cellCount;
+        const localCell = Math.min(Math.floor((x - regionStart) / cellWidth), cellCount - 1);
+        const leftIndex = dx.findIndex((position) => position >= regionStart);
+        const index = leftIndex + localCell;
+        const fraction = Math.max(0, Math.min(1, (x - dx[index]) / cellWidth));
+        return solutions[index] + (solutions[index + 1] - solutions[index]) * fraction;
+      }
+      regionStart = regionEnd;
+    }
+    return NaN;
   }
 
   function updateTargetPower(index: number, value: string) {
@@ -607,10 +620,10 @@ function DrivenPowerComponent({ initialState }: HomeWrapperProps) {
         f={getSolutions}
         L={1000}
         range={[0, result?.length ?? 0]}
-        x_data={getDX()}
-        markers={true}
+        title="Fluxo escalar de nêutrons"
+        xTitle="Posição (cm)"
+        yTitle="Fluxo"
       />
-
       <PlotHistogramComponent
         x_data={getRegions()}
         y_data={powers}
